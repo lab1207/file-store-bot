@@ -1,0 +1,10 @@
+name = "file-store-bot"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-07-07"
+
+[vars]
+TELEGRAM_BOT_USERNAME = "filestorebot_bot"
+
+[[kv_namespaces]]
+binding = "FILES_KV"
+id = "5feab3399d6c4c8da061b3c84ee6c3c7"

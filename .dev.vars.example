@@ -1,0 +1,4 @@
+# Local-only values for `wrangler pages dev`. Copy this file to `.dev.vars`.
+# Never commit real values.
+TELEGRAM_BOT_TOKEN=""
+TELEGRAM_WEBHOOK_SECRET=""

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://file-store-bot-ez4.pages.dev/sitemap.xml

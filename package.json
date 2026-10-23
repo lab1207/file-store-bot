@@ -1,0 +1,28 @@
+{
+  "name": "file-store-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A Telegram file store bot with Cloudflare Pages Functions and KV deep links.",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc -p tsconfig.functions.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.functions.json --noEmit",
+    "test:bot": "node --experimental-strip-types --test tests/bot.test.ts",
+    "webhook:set": "node scripts/set-webhook.mjs"
+  },
+  "dependencies": {
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261022.1",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.2"
+  }
+}
