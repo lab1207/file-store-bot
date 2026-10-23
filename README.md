@@ -10,7 +10,6 @@
     <a href="https://file-store-bot-ez4.pages.dev/"><img src="https://img.shields.io/badge/live-file--store--bot.pages.dev-d4511f?style=flat-square" alt="Live site" /></a>
     <a href="https://t.me/filestorebot_bot"><img src="https://img.shields.io/badge/telegram-%40filestorebot__bot-229ed9?style=flat-square" alt="Telegram bot" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-d4511f?style=flat-square" alt="GPL-3.0-or-later license" /></a>
-    <a href="https://github.com/lab1207/file-store-bot/actions/workflows/ci.yml"><img src="https://github.com/lab1207/file-store-bot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
     <a href="https://github.com/lab1207/file-store-bot/stargazers"><img src="https://img.shields.io/github/stars/lab1207/file-store-bot?style=flat-square&color=d4511f" alt="GitHub stars" /></a>
   </p>
 
