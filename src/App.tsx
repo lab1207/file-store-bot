@@ -3,10 +3,6 @@ import { useEffect, useState } from "react";
 type BotStatus = {
   botActive: boolean;
   botUsername: string | null;
-  storage: string;
-  storageReady: boolean;
-  webhookSecretConfigured: boolean;
-  webhookPath: string;
   checkedAt: string;
   reason?: string;
 };
@@ -89,47 +85,36 @@ function formatChecked(value?: string): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return `${date.toLocaleTimeString("en-GB", {
+  return date.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
     hour12: false,
-    timeZone: "UTC",
-  })} UTC`;
+  });
 }
 
 function offlineCopy(reason?: string): string {
-  if (reason === "token_missing") {
-    return "The Pages project does not have a Telegram token configured yet.";
-  }
   if (reason === "bot_unavailable") {
-    return "The status function could not reach Telegram. The bot may need attention.";
+    return "The bot is not responding right now. You can still open it in Telegram and try again.";
   }
-  return "Live status is unavailable right now. The bot link still works.";
+  return "The bot is taking a short break. The Telegram link still works.";
 }
 
 export default function App() {
   const [status, setStatus] = useState<BotStatus | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState(false);
   const [checking, setChecking] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadStatus = async () => {
     setChecking(true);
-    setStatusError(null);
+    setStatusError(false);
     try {
       const response = await fetch("/api/status", { cache: "no-store" });
-      if (!response.ok) {
-        throw new Error(`Status endpoint returned ${response.status}.`);
-      }
+      if (!response.ok) throw new Error("status unavailable");
       setStatus((await response.json()) as BotStatus);
-    } catch (caught) {
+    } catch {
       setStatus(null);
-      setStatusError(
-        caught instanceof Error
-          ? caught.message
-          : "The status endpoint is unavailable.",
-      );
+      setStatusError(true);
     } finally {
       setChecking(false);
     }
@@ -156,9 +141,9 @@ export default function App() {
   const statusWord = checking && !status
     ? "CHECKING"
     : status?.botActive
-      ? "ONLINE"
+      ? "READY"
       : status
-        ? "OFFLINE"
+        ? "UNAVAILABLE"
         : "UNKNOWN";
   const statusClass = statusWord.toLowerCase();
   const checked = formatChecked(status?.checkedAt);
@@ -181,12 +166,12 @@ export default function App() {
           <span className="wordmark-slash">/</span>
           <span>STORE</span>
         </a>
-        <p className="topbar-note">Telegram file pointer / Cloudflare KV / deep links</p>
+        <p className="topbar-note">A quiet locker for Telegram files</p>
         <nav className="topbar-links" aria-label="Primary">
           <a href={botUrl} target="_blank" rel="noreferrer">
-            Bot ↗
+            Open bot ↗
           </a>
-          <a href="#route">Route</a>
+          <a href="#route">How it works</a>
           <a
             href="https://github.com/lab1207/file-store-bot"
             target="_blank"
@@ -202,17 +187,17 @@ export default function App() {
           <div className="hero-copy">
             <p className="eyebrow">
               <span className="eyebrow-rule" aria-hidden="true" />
-              Telegram utility / live dispatch
+              Telegram file locker
             </p>
             <h1 id="hero-title">
-              A locker
+              Keep the file.
               <br />
-              for every <em>file.</em>
+              Keep the <em>link.</em>
             </h1>
             <p className="hero-lede">
-              Send a document, video, photo, or audio file to Telegram. The bot
-              stores a pointer in Cloudflare KV and hands back an unlisted deep
-              link that asks it to send the file again.
+              Send a document, video, photo, or audio file to the bot. It sends
+              back a personal link you can open whenever you need the file
+              again. No account, no public gallery, no setup.
             </p>
             <div className="hero-actions">
               <a
@@ -234,45 +219,33 @@ export default function App() {
               </button>
             </div>
             <div className="hero-meta">
-              <span>No account here</span>
-              <span>No file bytes here</span>
-              <span>KV holds the pointer</span>
+              <span>No account</span>
+              <span>No public gallery</span>
+              <span>Open anytime</span>
             </div>
           </div>
 
           <aside className="status-slip" aria-labelledby="status-title">
             <div className="slip-head">
-              <span id="status-title">Dispatch slip / live check</span>
+              <span id="status-title">Bot status</span>
               <span className={`signal signal-${statusClass}`} aria-hidden="true" />
             </div>
             <div className="slip-status">
-              <span className="slip-kicker">Bot status</span>
+              <span className="slip-kicker">Telegram bot</span>
               <strong className={`status-${statusClass}`}>{statusWord}</strong>
               <span className="slip-handle">@{username}</span>
             </div>
             <dl className="slip-grid">
               <div>
-                <dt>Storage</dt>
-                <dd>{status?.storage || "Cloudflare KV"}</dd>
+                <dt>Your files</dt>
+                <dd>Open with your link</dd>
               </div>
               <div>
-                <dt>KV binding</dt>
-                <dd>
-                  {status ? (status.storageReady ? "Ready" : "Unbound") : "—"}
-                </dd>
+                <dt>Account</dt>
+                <dd>Not needed</dd>
               </div>
               <div>
-                <dt>Webhook secret</dt>
-                <dd>
-                  {status
-                    ? status.webhookSecretConfigured
-                      ? "Configured"
-                      : "Not set"
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Last check</dt>
+                <dt>Last checked</dt>
                 <dd>{checked}</dd>
               </div>
             </dl>
@@ -280,10 +253,10 @@ export default function App() {
             <div className="slip-foot">
               <span>
                 {statusError
-                  ? "Status endpoint unavailable"
+                  ? "Live status is unavailable. The bot link still works."
                   : status?.botActive
-                    ? "Telegram answered / Pages Function live"
-                    : "Waiting for a healthy bot"}
+                    ? "The bot is ready in Telegram."
+                    : "Waiting for the bot to answer."}
               </span>
               <button
                 type="button"
@@ -298,11 +271,6 @@ export default function App() {
             {status && !status.botActive && (
               <p className="slip-alert">{offlineCopy(status.reason)}</p>
             )}
-            {statusError && (
-              <p className="slip-alert">
-                {statusError} The fallback bot link is still available.
-              </p>
-            )}
           </aside>
         </section>
 
@@ -312,26 +280,26 @@ export default function App() {
             <span>VIDEO</span>
             <span>PHOTO</span>
             <span>AUDIO</span>
-            <span>DEEP LINKS</span>
-            <span>KV POINTERS</span>
+            <span>YOUR LINK</span>
+            <span>OPEN LATER</span>
             <span>DOCUMENTS</span>
             <span>VIDEO</span>
             <span>PHOTO</span>
             <span>AUDIO</span>
-            <span>DEEP LINKS</span>
-            <span>KV POINTERS</span>
+            <span>YOUR LINK</span>
+            <span>OPEN LATER</span>
           </div>
         </div>
 
         <section className="route" id="route" aria-labelledby="route-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">The route</p>
-              <h2 id="route-title">One file. One pointer. One door.</h2>
+              <p className="eyebrow">How it works</p>
+              <h2 id="route-title">Send it once. Open it anytime.</h2>
             </div>
             <p className="section-lede">
-              The web page is the dispatch desk. Telegram does the file work.
-              Cloudflare keeps the key that makes the door open again.
+              Three simple steps. The bot does the rest, and the link stays with
+              you.
             </p>
           </div>
           <div className="route-grid">
@@ -340,54 +308,53 @@ export default function App() {
               <h3>Send a file</h3>
               <p>
                 Open the bot and send a document, video, photo, or audio file.
-                No web upload, no account, no extra form.
+                There is no form and no account to create.
               </p>
-              <span className="route-command">/start → send</span>
+              <span className="route-command">/start → send a file</span>
             </article>
             <article>
               <span className="route-number">02</span>
-              <h3>Keep the pointer</h3>
+              <h3>Keep the link</h3>
               <p>
-                The Pages Function receives the Telegram update, makes a short
-                key, and writes the file ID to Cloudflare KV.
+                The bot replies with a personal link for that file. Save it
+                somewhere you can find it later.
               </p>
-              <span className="route-command">file_id + type + time</span>
+              <span className="route-command">save your link</span>
             </article>
             <article>
               <span className="route-number">03</span>
-              <h3>Retrieve the file</h3>
+              <h3>Open it later</h3>
               <p>
-                The bot replies with a deep link. Opening it sends the stored
-                file back through Telegram, using the pointer that was kept.
+                Tap the link whenever you want the file again. The bot sends it
+                back to you in the chat.
               </p>
-              <span className="route-command">t.me/…?start=key</span>
+              <span className="route-command">tap → file returns</span>
             </article>
           </div>
         </section>
 
         <section className="anatomy" aria-labelledby="anatomy-title">
           <div className="anatomy-copy">
-            <p className="eyebrow">Link anatomy</p>
-            <h2 id="anatomy-title">A link is a key, not a copy.</h2>
+            <p className="eyebrow">A link is a key</p>
+            <h2 id="anatomy-title">Keep it close. Share it only when you mean to.</h2>
             <p>
-              The deep link carries a short key. The key maps to one KV record,
-              and that record points back to the file in Telegram. No file bytes
-              pass through this page.
+              Your link opens one file. It is private by default, but it is not a
+              password. Anyone who has the link can open the file, so treat it
+              like a key to a locker.
             </p>
             <div className="caution">
               <span className="caution-mark" aria-hidden="true">
                 !
               </span>
               <p>
-                <strong>Unlisted, not secret.</strong> Anyone with a deep link
-                can ask the bot to send the file. Treat a link like a door key,
-                not a private vault.
+                <strong>No public gallery.</strong> There is no list of files to
+                browse. A file is only reachable through its link.
               </p>
             </div>
           </div>
           <div className="ticket">
             <div className="ticket-head">
-              <span>Deep link / example format</span>
+              <span>Your link / example format</span>
               <span>001</span>
             </div>
             <div className="ticket-code">
@@ -397,11 +364,11 @@ export default function App() {
             </div>
             <div className="ticket-labels">
               <span>bot</span>
-              <span>start payload</span>
-              <span>short key</span>
+              <span>your key</span>
+              <span>file link</span>
             </div>
             <div className="ticket-foot">
-              <span>Example only. The bot generates a real key for each file.</span>
+              <span>Example only. The bot makes a new key for every file.</span>
               <button
                 type="button"
                 className="text-button"
@@ -421,12 +388,12 @@ export default function App() {
         <section className="types" aria-labelledby="types-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">What goes in</p>
+              <p className="eyebrow">What you can keep</p>
               <h2 id="types-title">The usual cargo.</h2>
             </div>
             <p className="section-lede">
-              Four Telegram media types, one small record. The bot keeps the
-              pointer, not the payload.
+              Four kinds of files. One simple habit: send it, save the link,
+              come back later.
             </p>
           </div>
           <div className="type-grid">
@@ -435,22 +402,22 @@ export default function App() {
                 {
                   type: "document",
                   name: "Documents",
-                  copy: "PDFs, archives, text files, and whatever else Telegram accepts as a document.",
+                  copy: "PDFs, archives, text files, and anything else you send as a document.",
                 },
                 {
                   type: "video",
                   name: "Video",
-                  copy: "A video file sent to the bot becomes a replayable deep link.",
+                  copy: "Send a video once, then open the link whenever you need it again.",
                 },
                 {
                   type: "photo",
                   name: "Photos",
-                  copy: "The largest size Telegram provides is the one the bot keeps.",
+                  copy: "Keep the photo you sent and open it later from your link.",
                 },
                 {
                   type: "audio",
                   name: "Audio",
-                  copy: "Music and audio files get the same pointer-and-key treatment.",
+                  copy: "Music, voice notes, and audio files get the same simple link.",
                 },
               ] as const
             ).map((item, index) => (
@@ -466,57 +433,47 @@ export default function App() {
           </div>
         </section>
 
-        <section className="under-the-hood" id="under-the-hood" aria-labelledby="hood-title">
+        <section className="comfort" id="privacy" aria-labelledby="comfort-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Under the hood</p>
-              <h2 id="hood-title">No file bytes on this page.</h2>
+              <p className="eyebrow">Good to know</p>
+              <h2 id="comfort-title">Simple by design.</h2>
             </div>
             <p className="section-lede">
-              Three moving parts, one narrow job. The web page only reports
-              status; the work happens between Telegram and a Pages Function.
+              No account, no public list, and no extra app to install. Your
+              files stay in the chat where you sent them.
             </p>
           </div>
-          <div className="flow">
-            <article className="flow-node">
-              <span className="flow-kicker">01 / Telegram</span>
-              <h3>The file stays put.</h3>
-              <p>
-                Telegram already holds the bytes. The bot receives a file ID
-                that it can use to send the same file again.
-              </p>
+          <div className="comfort-grid">
+            <article>
+              <span className="comfort-mark" aria-hidden="true">
+                01
+              </span>
+              <h3>No account</h3>
+              <p>Open the bot and send a file. That is the whole setup.</p>
             </article>
-            <span className="flow-arrow" aria-hidden="true">
-              →
-            </span>
-            <article className="flow-node">
-              <span className="flow-kicker">02 / Pages Function</span>
-              <h3>The pointer is made.</h3>
-              <p>
-                The webhook verifies its secret, generates a short key, and
-                writes the pointer. /start reads it back.
-              </p>
+            <article>
+              <span className="comfort-mark" aria-hidden="true">
+                02
+              </span>
+              <h3>No public gallery</h3>
+              <p>Your file is not listed anywhere. Only the link opens it.</p>
             </article>
-            <span className="flow-arrow" aria-hidden="true">
-              →
-            </span>
-            <article className="flow-node">
-              <span className="flow-kicker">03 / Cloudflare KV</span>
-              <h3>The key lives here.</h3>
-              <p>
-                One record holds the file ID, type, and creation time. No bytes,
-                no names, no chat history.
-              </p>
+            <article>
+              <span className="comfort-mark" aria-hidden="true">
+                03
+              </span>
+              <h3>Yours to keep</h3>
+              <p>Save the link and come back whenever you need the file.</p>
             </article>
           </div>
-          <div className="hood-note">
-            <span className="hood-mark" aria-hidden="true">
-              KV
+          <div className="privacy-note">
+            <span className="privacy-mark" aria-hidden="true">
+              !
             </span>
             <p>
-              The page reads a live status endpoint, not a file list. There is
-              no public inventory of stored links. To see a file, you need its
-              deep link.
+              <strong>Keep your link private.</strong> Anyone with the link can
+              open the file. Share it only with people you trust.
             </p>
           </div>
         </section>

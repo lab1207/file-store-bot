@@ -1,47 +1,56 @@
 <div align="center">
-  <img src="assets/icon.svg" width="68" height="68" alt="File Store Bot mark" />
+  <img src="https://file-store-bot-ez4.pages.dev/readme/icon.png" width="68" height="68" alt="File Store Bot mark" />
   <h1>File Store Bot</h1>
   <p><em>A locker for every file.</em></p>
-  <p><strong>Send a document, video, photo, or audio file to Telegram. Get an unlisted deep link that asks the bot to send it again.</strong><br />
-  The bytes stay in Telegram. Cloudflare KV keeps the pointer. Cloudflare Pages Functions answer the webhook.<br />
-  No web upload, no account on this site, no public file list.</p>
+  <p><strong>Send a document, video, photo, or audio file to Telegram. Get an unlisted link that asks the bot to send it again.</strong><br />
+  The file stays in Telegram. No web upload, no account on this site, no public file list.</p>
 
   <p>
     <a href="https://file-store-bot-ez4.pages.dev/"><img src="https://img.shields.io/badge/live-file--store--bot.pages.dev-d4511f?style=flat-square" alt="Live site" /></a>
     <a href="https://t.me/filestorebot_bot"><img src="https://img.shields.io/badge/telegram-%40filestorebot__bot-229ed9?style=flat-square" alt="Telegram bot" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-d4511f?style=flat-square" alt="GPL-3.0-or-later license" /></a>
-    <a href="https://github.com/lab1207/file-store-bot/stargazers"><img src="https://img.shields.io/github/stars/lab1207/file-store-bot?style=flat-square&color=d4511f" alt="GitHub stars" /></a>
   </p>
 
-  <p><sub>If a small locker is useful to you, a star helps.</sub></p>
+  <p><sub>A small, quiet locker for files you want to keep close.</sub></p>
 </div>
 
 <br />
 
-<img src="assets/preview-desktop.webp" alt="File Store Bot desktop landing page with live bot status" />
+<img src="https://file-store-bot-ez4.pages.dev/readme/preview-desktop.webp" alt="File Store Bot desktop landing page with live bot status" />
 
 <p align="center">
-  <img src="assets/preview-mobile.webp" width="310" alt="File Store Bot mobile landing page" />
+  <img src="https://file-store-bot-ez4.pages.dev/readme/preview-mobile.webp" width="310" alt="File Store Bot mobile landing page" />
 </p>
 
-<p align="center"><sub>The live dispatch desk. Its status card is reading the deployed bot, not a fixture.</sub></p>
+<p align="center"><sub>The live landing page. Its status card is reading the deployed bot, not a fixture.</sub></p>
+
+<p align="center">
+  <img src="https://file-store-bot-ez4.pages.dev/bot-cover.png" width="720" alt="File Store Bot welcome card inside Telegram" />
+</p>
+
+<p align="center"><sub>The welcome card in Telegram: one clear action, two quiet buttons, and no setup language.</sub></p>
 
 ## The idea
 
 Telegram is already a good filing cabinet for the files you send yourself. The awkward part is getting one back without scrolling through an old conversation.
 
-File Store Bot turns a Telegram message into a small pointer. Send a file, receive a deep link, open the link later, and the bot sends the same file again. The site is a dispatch desk and status page, not a second file host.
+File Store Bot turns a Telegram message into a private link. Send a file, receive a link, open it later, and the bot sends the same file again. The site is a small status page, not a second file host.
 
 ## What it does
 
 - **Store a file:** send a document, video, photo, audio file, or animation to the bot.
-- **Get a link:** the bot replies with `https://t.me/filestorebot_bot?start=<short-key>`.
-- **Retrieve it:** opening the link starts the bot with that key, and the bot sends the stored file back.
-- **Help:** `/start` welcomes you; `/help` explains the pointer model; unknown commands get a short pointer to the two useful commands.
-- **Status page:** reports whether the bot answered Telegram, whether KV is bound, whether the webhook secret is configured, and when the check ran.
+- **Get a link:** the bot replies with `https://t.me/filestorebot_bot?start=<short-key>` and an **Open my file** button.
+- **Retrieve it:** opening the link starts the bot with that key, and the bot sends the file back.
+- **Commands:** `/start` shows the welcome card, `/help` explains the three steps, and `/privacy` gives the short privacy note. The command menu exposes them all.
+- **In-chat buttons:** **How it works** and **Privacy** open inside the chat, so the useful information is one tap away without leaving Telegram.
+- **Status page:** reports whether the bot answered Telegram, whether its storage is ready, and when the check ran.
 - **No public inventory:** the site does not list files or keys. A file is only reachable through its link.
 
 Supported Telegram message types: `document`, `video`, `photo` (largest size), `audio`, and `animation`.
+
+### Inside Telegram
+
+The first screen is intentionally short: what the bot does, how to start, and two buttons. After a file is saved, the reply keeps the link visible and adds an **Open my file** button so the user does not have to copy a URL.
 
 ## Use the live bot
 
@@ -64,12 +73,13 @@ Cloudflare Pages Function  /api/telegram
 Cloudflare KV  file:<key> → { fileId, type, createdAt }
 ```
 
-- `functions/_lib.ts` contains the Telegram API calls, pointer records, key generation, and update handling.
+- `functions/_lib.ts` contains the Telegram API calls, pointer records, key generation, welcome card, inline buttons, commands, and update handling.
 - `functions/api/telegram.ts` verifies the webhook secret, parses the update, and always acknowledges handled updates.
 - `functions/api/status.ts` calls `getMe`, reports safe status fields, and never returns the token or webhook secret.
 - `src/App.tsx` is the landing page and live status slip.
-- `scripts/set-webhook.mjs` registers the deployed Function with Telegram.
-- `tests/bot.test.ts` exercises key creation, photo selection, storage, and deep-link retrieval with a mocked Telegram API.
+- `public/bot-cover.png` is the welcome image shown inside Telegram.
+- `scripts/set-webhook.mjs` registers the webhook and sets the bot commands, short description, description, and menu button.
+- `tests/bot.test.ts` exercises key creation, photo selection, welcome/photo fallback, inline buttons, privacy copy, storage, and deep-link retrieval with a mocked Telegram API.
 
 ## Deploy your own
 
@@ -113,7 +123,7 @@ Use a long random value for the webhook secret. The Function fails closed if eit
 npx wrangler pages deploy dist --project-name file-store-bot
 ```
 
-The KV binding and `TELEGRAM_BOT_USERNAME` variable come from `wrangler.toml`; the token and webhook secret come from Pages secrets.
+The KV binding and the `TELEGRAM_BOT_USERNAME` / `PUBLIC_BASE_URL` variables come from `wrangler.toml`; the token and webhook secret come from Pages secrets. `PUBLIC_BASE_URL` is the public origin used for the welcome cover image.
 
 ### 5. Register the webhook
 
@@ -124,7 +134,7 @@ export WEBHOOK_URL="https://file-store-bot-ez4.pages.dev/api/telegram"
 npm run webhook:set
 ```
 
-The script sets `allowed_updates` to `["message"]` and passes the same secret to Telegram. Check the result with Telegram's `getWebhookInfo`; it should show the deployed URL, zero pending updates, and no last error.
+The script sets `allowed_updates` to `["message", "callback_query"]` and passes the same secret to Telegram. It also sets the `/start`, `/help`, and `/privacy` command menu, the bot's short description, and the menu button. Check the result with Telegram's `getWebhookInfo`; it should show the deployed URL, zero pending updates, and no last error.
 
 ### Local development
 
@@ -177,7 +187,7 @@ Do not open a public issue with a live token, webhook secret, or private file li
 - Telegram file IDs are not portable between bots.
 - The bot cannot retrieve a file if Telegram rejects the stored ID or the bot loses access to it.
 - The status endpoint only confirms that Telegram answered `getMe`; it is not a full end-to-end file test.
-- The webhook is designed for `message` updates. Other update types are ignored.
+- The webhook is designed for `message` and `callback_query` updates. Other update types are ignored.
 - Cloudflare KV and Pages are subject to their own quotas, limits, and availability.
 
 ## Tech

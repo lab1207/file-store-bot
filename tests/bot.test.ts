@@ -34,6 +34,41 @@ function memoryKv(): KVNamespace {
   } as unknown as KVNamespace;
 }
 
+function testEnv(): Env {
+  return {
+    TELEGRAM_BOT_TOKEN: "test-token",
+    TELEGRAM_BOT_USERNAME: "filestorebot_bot",
+    TELEGRAM_WEBHOOK_SECRET: "test-secret",
+    PUBLIC_BASE_URL: "https://example.test",
+    FILES_KV: memoryKv(),
+  };
+}
+
+function mockTelegram(calls: Sent[]): () => void {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = url.split("/").pop() || "";
+    const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+    calls.push({ method, body });
+    return new Response(JSON.stringify({ ok: true, result: {} }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  return () => {
+    globalThis.fetch = originalFetch;
+  };
+}
+
+function allCopy(calls: Sent[]): string {
+  return calls
+    .map((call) => String(call.body.text || call.body.caption || ""))
+    .join("\n");
+}
+
 test("makeKey returns a Telegram-safe short key", () => {
   const key = makeKey();
   assert.match(key, /^[A-Za-z0-9_-]{10}$/);
@@ -51,28 +86,12 @@ test("the largest photo is selected", () => {
   assert.deepEqual(file, { fileId: "large", type: "photo" });
 });
 
-test("a file is stored and its deep link resolves", async () => {
+test("a file is stored, gets a button, and its deep link resolves", async () => {
   const calls: Sent[] = [];
-  const originalFetch = globalThis.fetch;
-
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const method = url.split("/").pop() || "";
-    const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
-    calls.push({ method, body });
-    return new Response(JSON.stringify({ ok: true, result: {} }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  }) as typeof fetch;
+  const restore = mockTelegram(calls);
 
   try {
-    const env: Env = {
-      TELEGRAM_BOT_TOKEN: "test-token",
-      TELEGRAM_BOT_USERNAME: "filestorebot_bot",
-      TELEGRAM_WEBHOOK_SECRET: "test-secret",
-      FILES_KV: memoryKv(),
-    };
+    const env = testEnv();
 
     await handleUpdate(env, {
       update_id: 1,
@@ -85,11 +104,18 @@ test("a file is stored and its deep link resolves", async () => {
     const stored = calls.find((call) => call.method === "sendMessage");
     assert.ok(stored);
     const text = String(stored.body.text);
+    assert.match(text, /<b>Saved\.<\/b>/);
+    assert.match(text, /https:\/\/t\.me\/filestorebot_bot\?start=[A-Za-z0-9]{10}/);
+    assert.match(text, /Anyone with the link/);
+    const keyboard = stored.body.reply_markup as {
+      inline_keyboard: Array<Array<{ text: string; url: string }>>;
+    };
+    assert.equal(keyboard.inline_keyboard[0]?.[0]?.text, "Open my file");
     assert.match(
-      text,
-      /^STORED\.\n\nhttps:\/\/t\.me\/filestorebot_bot\?start=[A-Za-z0-9]{10}/,
+      keyboard.inline_keyboard[0]?.[0]?.url || "",
+      /^https:\/\/t\.me\/filestorebot_bot\?start=[A-Za-z0-9]{10}$/,
     );
-    assert.match(text, /Anyone with this link/);
+    assert.equal(keyboard.inline_keyboard[0]?.[1]?.callback_data, "help");
 
     const key = text.match(/start=([A-Za-z0-9]{10})/)?.[1];
     assert.ok(key);
@@ -104,6 +130,7 @@ test("a file is stored and its deep link resolves", async () => {
     assert.deepEqual(calls[0]?.body, {
       chat_id: "123",
       document: "FILE123",
+      caption: "Here it is — from your locker.",
     });
 
     calls.length = 0;
@@ -113,8 +140,123 @@ test("a file is stored and its deep link resolves", async () => {
     });
 
     assert.equal(calls[0]?.method, "sendMessage");
-    assert.match(String(calls[0]?.body.text), /not in the store/);
+    assert.match(String(calls[0]?.body.text), /doesn't match a saved file/);
+  } finally {
+    restore();
+  }
+});
+
+test("the welcome sends a cover photo with useful buttons", async () => {
+  const calls: Sent[] = [];
+  const restore = mockTelegram(calls);
+
+  try {
+    await handleUpdate(testEnv(), {
+      update_id: 4,
+      message: { chat: { id: 456 }, text: "/start" },
+    });
+
+    assert.equal(calls[0]?.method, "sendPhoto");
+    assert.match(String(calls[0]?.body.photo), /bot-cover\.png/);
+    assert.match(String(calls[0]?.body.caption), /File Store/);
+    const keyboard = calls[0]?.body.reply_markup as {
+      inline_keyboard: Array<Array<{ text: string; url: string }>>;
+    };
+    assert.deepEqual(
+      keyboard.inline_keyboard[0]?.map((button) => button.text),
+      ["How it works", "Privacy"],
+    );
+    assert.equal(keyboard.inline_keyboard[0]?.[0]?.callback_data, "help");
+    assert.equal(keyboard.inline_keyboard[0]?.[1]?.callback_data, "privacy");
+    assert.doesNotMatch(allCopy(calls), /Cloudflare|\bKV\b|Pages Function/i);
+  } finally {
+    restore();
+  }
+});
+
+test("a failed cover fetch falls back to a text welcome", async () => {
+  const calls: Sent[] = [];
+  const originalFetch = globalThis.fetch;
+  let attempts = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = url.split("/").pop() || "";
+    attempts += 1;
+    if (method === "sendPhoto") throw new Error("photo unavailable");
+    const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+    calls.push({ method, body });
+    return new Response(JSON.stringify({ ok: true, result: {} }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  try {
+    await handleUpdate(testEnv(), {
+      update_id: 5,
+      message: { chat: { id: 789 }, text: "/start" },
+    });
+
+    assert.equal(attempts, 2);
+    assert.equal(calls[0]?.method, "sendMessage");
+    assert.match(String(calls[0]?.body.text), /File Store/);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("callback buttons open help and privacy inside the chat", async () => {
+  const calls: Sent[] = [];
+  const restore = mockTelegram(calls);
+
+  try {
+    const env = testEnv();
+    await handleUpdate(env, {
+      update_id: 7,
+      callback_query: {
+        id: "callback-1",
+        data: "help",
+        message: { chat: { id: 123 } },
+      },
+    });
+
+    assert.equal(calls[0]?.method, "answerCallbackQuery");
+    assert.equal(calls[1]?.method, "sendMessage");
+    assert.match(String(calls[1]?.body.text), /How to use File Store/);
+
+    calls.length = 0;
+    await handleUpdate(env, {
+      update_id: 8,
+      callback_query: {
+        id: "callback-2",
+        data: "privacy",
+        message: { chat: { id: 123 } },
+      },
+    });
+
+    assert.equal(calls[0]?.method, "answerCallbackQuery");
+    assert.match(String(calls[1]?.body.text), /Privacy, plainly/);
+  } finally {
+    restore();
+  }
+});
+
+test("privacy copy stays plain and never exposes infrastructure", async () => {
+  const calls: Sent[] = [];
+  const restore = mockTelegram(calls);
+
+  try {
+    await handleUpdate(testEnv(), {
+      update_id: 6,
+      message: { chat: { id: 123 }, text: "/privacy" },
+    });
+
+    assert.equal(calls[0]?.method, "sendMessage");
+    assert.match(String(calls[0]?.body.text), /Privacy, plainly/);
+    assert.match(String(calls[0]?.body.text), /treat it like a key/);
+    assert.doesNotMatch(allCopy(calls), /Cloudflare|\bKV\b|Pages Function/i);
+  } finally {
+    restore();
   }
 });

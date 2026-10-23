@@ -855,6 +855,58 @@ button:disabled {
   line-height: 1.6;
 }
 
+.comfort {
+  margin-top: 64px;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+
+.comfort-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+
+.comfort-grid article {
+  min-height: 156px;
+  padding: 18px 22px 22px 0;
+  border-right: 1px solid var(--line);
+}
+
+.comfort-grid article + article {
+  padding-left: 22px;
+}
+
+.comfort-grid article:last-child {
+  border-right: 0;
+}
+
+.comfort-mark {
+  display: block;
+  margin-bottom: 20px;
+  color: var(--orange);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+.comfort-grid h3 {
+  margin: 0 0 8px;
+  color: var(--cream);
+  font-family: var(--display);
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+
+.comfort-grid p {
+  max-width: 300px;
+  margin: 0;
+  color: #989183;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
 .under-the-hood {
   margin-top: 64px;
   padding-top: 40px;
@@ -1078,6 +1130,22 @@ button:disabled {
   .type-card:nth-child(n + 3) {
     border-top: 1px solid var(--line);
   }
+
+  .comfort-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .comfort-grid article,
+  .comfort-grid article + article {
+    min-height: 0;
+    padding: 18px 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .comfort-grid article:last-child {
+    border-bottom: 0;
+  }
 }
 
 @media (max-width: 940px) {
@@ -1257,6 +1325,11 @@ button:disabled {
     padding-top: 36px;
   }
 
+  .comfort {
+    margin-top: 48px;
+    padding-top: 32px;
+  }
+
   .type-grid {
     grid-template-columns: 1fr;
   }
@@ -1322,5 +1395,180 @@ button:disabled {
 
   .route-track {
     animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Readability pass
+   The layout is intentionally editorial, but the labels and body copy
+   should still be readable at normal laptop and phone sizes.
+   ------------------------------------------------------------------ */
+
+.topbar-note,
+.topbar-links a {
+  font-size: 9.5px;
+}
+
+.wordmark,
+.footer-mark {
+  font-size: 11px;
+}
+
+.eyebrow {
+  font-size: 9.5px;
+}
+
+.hero-lede {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.button {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+
+.hero-meta {
+  font-size: 9.5px;
+}
+
+.slip-head {
+  font-size: 9px;
+}
+
+.slip-kicker {
+  font-size: 9px;
+}
+
+.slip-handle {
+  font-size: 10px;
+}
+
+.slip-grid dt {
+  font-size: 8.5px;
+}
+
+.slip-grid dd {
+  font-size: 10px;
+}
+
+.slip-foot {
+  font-size: 9px;
+}
+
+.slip-foot button {
+  min-height: 26px;
+  font-size: 9px;
+}
+
+.slip-alert {
+  font-size: 10px;
+}
+
+.route-track span {
+  font-size: 10px;
+}
+
+.section-lede {
+  font-size: 13px;
+}
+
+.route-number {
+  font-size: 9.5px;
+}
+
+.route-grid p {
+  font-size: 13px;
+}
+
+.route-command {
+  font-size: 9.5px;
+}
+
+.anatomy-copy > p:not(.eyebrow) {
+  font-size: 13px;
+}
+
+.caution p {
+  font-size: 12px;
+}
+
+.ticket-head {
+  font-size: 9px;
+}
+
+.ticket-labels span {
+  font-size: 8.5px;
+}
+
+.ticket-foot > span {
+  font-size: 9.5px;
+}
+
+.text-button {
+  min-height: 28px;
+  font-size: 9.5px;
+}
+
+.type-top > span {
+  font-size: 9.5px;
+}
+
+.type-card p {
+  font-size: 12.5px;
+}
+
+.comfort-mark {
+  font-size: 9.5px;
+}
+
+.comfort-grid p {
+  font-size: 13px;
+}
+
+.flow-kicker {
+  font-size: 9.5px;
+}
+
+.flow-node p {
+  font-size: 12.5px;
+}
+
+.hood-mark {
+  font-size: 9.5px;
+}
+
+.hood-note p {
+  font-size: 12.5px;
+}
+
+.outro p:not(.eyebrow) {
+  font-size: 13px;
+}
+
+.notice {
+  font-size: 10px;
+}
+
+.footer p,
+.footer-link {
+  font-size: 9px;
+}
+
+@media (max-width: 620px) {
+  .hero-lede {
+    font-size: 14px;
+  }
+
+  .button {
+    font-size: 10px;
+  }
+
+  .ticket-code {
+    font-size: 0.8rem;
+  }
+
+  .topbar-links a {
+    font-size: 9.5px;
   }
 }

@@ -4,6 +4,7 @@ export type Env = {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  PUBLIC_BASE_URL?: string;
   FILES_KV: KVNamespace;
 };
 
@@ -42,9 +43,18 @@ export type TelegramMessage = {
   photo?: TelegramPhoto[];
 };
 
+export type TelegramCallbackQuery = {
+  id?: string;
+  data?: string;
+  message?: {
+    chat?: { id?: number | string };
+  };
+};
+
 export type TelegramUpdate = {
   update_id?: number;
   message?: TelegramMessage;
+  callback_query?: TelegramCallbackQuery;
 };
 
 type TelegramResponse<T> = {
@@ -57,6 +67,20 @@ export type BotIdentity = {
   id?: number;
   username?: string;
   first_name?: string;
+};
+
+type InlineKeyboardButton = {
+  text: string;
+  url?: string;
+  callback_data?: string;
+};
+
+type InlineKeyboard = {
+  inline_keyboard: InlineKeyboardButton[][];
+};
+
+type SendOptions = {
+  replyMarkup?: InlineKeyboard;
 };
 
 export function json(body: unknown, status = 200): Response {
@@ -128,11 +152,39 @@ export async function sendMessage(
   token: string,
   chatId: string,
   text: string,
+  options: SendOptions = {},
 ): Promise<void> {
   await telegramCall(token, "sendMessage", {
     chat_id: chatId,
     text,
+    parse_mode: "HTML",
     disable_web_page_preview: true,
+    ...(options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
+  });
+}
+
+export async function sendPhoto(
+  token: string,
+  chatId: string,
+  photoUrl: string,
+  caption: string,
+  options: SendOptions = {},
+): Promise<void> {
+  await telegramCall(token, "sendPhoto", {
+    chat_id: chatId,
+    photo: photoUrl,
+    caption,
+    parse_mode: "HTML",
+    ...(options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
+  });
+}
+
+export async function answerCallbackQuery(
+  token: string,
+  callbackQueryId: string,
+): Promise<void> {
+  await telegramCall(token, "answerCallbackQuery", {
+    callback_query_id: callbackQueryId,
   });
 }
 
@@ -160,6 +212,7 @@ export async function sendStoredFile(
   await telegramCall(token, methodByType[file.type], {
     chat_id: chatId,
     [fieldByType[file.type]]: file.fileId,
+    caption: "Here it is — from your locker.",
   });
 }
 
@@ -199,25 +252,123 @@ function payloadOf(text: string): string {
   return text.trim().split(/\s+/)[1] ?? "";
 }
 
-const WELCOME = `FILE STORE BOT
+function publicBaseUrl(env: Env): string {
+  const configured = env.PUBLIC_BASE_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  return "https://file-store-bot-ez4.pages.dev";
+}
 
-Send me a document, video, photo, or audio file.
-I keep a pointer in Cloudflare KV and return a deep link that asks me to send it again.
+function welcomeMarkup(): InlineKeyboard {
+  return {
+    inline_keyboard: [
+      [
+        { text: "How it works", callback_data: "help" },
+        { text: "Privacy", callback_data: "privacy" },
+      ],
+    ],
+  };
+}
 
-Commands
-/start — this note
-/help — how the store works`;
+function helpMarkup(): InlineKeyboard {
+  return {
+    inline_keyboard: [
+      [{ text: "Privacy", callback_data: "privacy" }],
+    ],
+  };
+}
 
-const HELP = `HOW THE STORE WORKS
+function privacyMarkup(): InlineKeyboard {
+  return {
+    inline_keyboard: [
+      [{ text: "How it works", callback_data: "help" }],
+    ],
+  };
+}
 
-1. Send a supported file.
-2. I store a Telegram file pointer in Cloudflare KV.
-3. I reply with an unlisted deep link.
-4. Opening that link asks me to send the file again.
+function storedMarkup(link: string): InlineKeyboard {
+  return {
+    inline_keyboard: [
+      [
+        { text: "Open my file", url: link },
+        { text: "How it works", callback_data: "help" },
+      ],
+    ],
+  };
+}
 
-The file bytes stay in Telegram. The KV record holds only the file ID, type, and creation time.
+const WELCOME = `<b>File Store</b>
+A quiet locker for the files you send yourself.
 
-Links are unlisted, not secret. Anyone with a link can ask me to send the file.`;
+Send me a document, video, photo, or audio file. I'll send back a link you can open whenever you need it.
+
+No account. No public gallery. Your file stays in Telegram.`;
+
+const HELP = `<b>How to use File Store</b>
+1. Send me a file.
+2. Save the link I send back.
+3. Open the link whenever you want the file again.
+
+<b>What I can hold</b>
+Documents · videos · photos · audio
+
+<b>Good to know</b>
+• No account needed.
+• No public gallery.
+• Anyone with your link can open it, so keep it like a key.`;
+
+const PRIVACY = `<b>Privacy, plainly</b>
+Your file stays in Telegram. I don't keep a copy, and there is no public gallery.
+
+Your link is unlisted, not secret. Anyone who has it can open the file, so treat it like a key.`;
+
+async function sendWelcome(
+  env: Env,
+  token: string,
+  chatId: string,
+): Promise<void> {
+  const base = publicBaseUrl(env);
+  const options: SendOptions = { replyMarkup: welcomeMarkup() };
+
+  try {
+    await sendPhoto(
+      token,
+      chatId,
+      `${base}/bot-cover.png?v=1`,
+      WELCOME,
+      options,
+    );
+  } catch {
+    // If Telegram cannot fetch the cover, the welcome still works as text.
+    await sendMessage(token, chatId, WELCOME, options);
+  }
+}
+
+async function handleCallback(
+  env: Env,
+  token: string,
+  query: TelegramCallbackQuery,
+): Promise<void> {
+  const chatId = query.message?.chat?.id;
+  if (query.id) {
+    try {
+      await answerCallbackQuery(token, query.id);
+    } catch {
+      // The callback can still produce a useful message if the spinner fails.
+    }
+  }
+  if (chatId === undefined || chatId === null) return;
+
+  const chat = String(chatId);
+  if (query.data === "help") {
+    await sendMessage(token, chat, HELP, { replyMarkup: helpMarkup() });
+    return;
+  }
+  if (query.data === "privacy") {
+    await sendMessage(token, chat, PRIVACY, { replyMarkup: privacyMarkup() });
+    return;
+  }
+  await sendMessage(token, chat, "Use /help to see what I can do.");
+}
 
 async function handleStart(
   env: Env,
@@ -227,7 +378,7 @@ async function handleStart(
 ): Promise<void> {
   const payload = payloadOf(text);
   if (!payload) {
-    await sendMessage(token, chatId, WELCOME);
+    await sendWelcome(env, token, chatId);
     return;
   }
 
@@ -235,7 +386,7 @@ async function handleStart(
     await sendMessage(
       token,
       chatId,
-      "That link does not look complete. Ask for a new deep link.",
+      "That link looks incomplete. Send the file again to get a fresh link.",
     );
     return;
   }
@@ -247,7 +398,7 @@ async function handleStart(
     await sendMessage(
       token,
       chatId,
-      "That file is not in the store. The link may be mistyped, or the file was never saved.",
+      "That link doesn't match a saved file. Send the file again to get a fresh link.",
     );
     return;
   }
@@ -259,10 +410,17 @@ export async function handleUpdate(
   env: Env,
   update: TelegramUpdate,
 ): Promise<void> {
+  const token = env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) return;
+
+  if (update.callback_query) {
+    await handleCallback(env, token, update.callback_query);
+    return;
+  }
+
   const message = update.message;
   const chatId = message?.chat?.id;
-  const token = env.TELEGRAM_BOT_TOKEN?.trim();
-  if (!message || chatId === undefined || chatId === null || !token) return;
+  if (!message || chatId === undefined || chatId === null) return;
 
   const chat = String(chatId);
   const text = typeof message.text === "string" ? message.text.trim() : "";
@@ -274,7 +432,14 @@ export async function handleUpdate(
   }
 
   if (command === "/help" || command === "/about") {
-    await sendMessage(token, chat, HELP);
+    await sendMessage(token, chat, HELP, { replyMarkup: helpMarkup() });
+    return;
+  }
+
+  if (command === "/privacy") {
+    await sendMessage(token, chat, PRIVACY, {
+      replyMarkup: privacyMarkup(),
+    });
     return;
   }
 
@@ -282,7 +447,8 @@ export async function handleUpdate(
     await sendMessage(
       token,
       chat,
-      "I do not know that command. Send /help, or send a document, video, photo, or audio file to store it.",
+      "I don't know that command. Try /help, or send a file to store one.",
+      { replyMarkup: welcomeMarkup() },
     );
     return;
   }
@@ -292,7 +458,7 @@ export async function handleUpdate(
     await sendMessage(
       token,
       chat,
-      "Send a document, video, photo, or audio file to create a deep link. /help explains the store.",
+      "Send me a document, video, photo, or audio file and I'll make your link.",
     );
     return;
   }
@@ -310,10 +476,12 @@ export async function handleUpdate(
   await sendMessage(
     token,
     chat,
-    `STORED.
+    `<b>Saved.</b>
+Your link is ready.
 
-${link}
+<code>${link}</code>
 
-Anyone with this link can ask me to send the file. The file stays in Telegram.`,
+Open it whenever you need the file again. Anyone with the link can use it, so keep it somewhere safe.`,
+    { replyMarkup: storedMarkup(link) },
   );
 }

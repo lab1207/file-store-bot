@@ -4,6 +4,7 @@ compatibility_date = "2026-07-07"
 
 [vars]
 TELEGRAM_BOT_USERNAME = "filestorebot_bot"
+PUBLIC_BASE_URL = "https://file-store-bot-ez4.pages.dev"
 
 [[kv_namespaces]]
 binding = "FILES_KV"
